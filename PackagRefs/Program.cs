@@ -7,18 +7,21 @@ var defaultBuilder = new NpgsqlConnectionStringBuilder
 {
     Host = "localhost",
     Database = "packagrefs",
-    Username = "postgres",
-    Password = "postgres",
+    Username = "sa",
+    Password = "Visib@test",
     ApplicationName = "PackagRefs"
 };
+
+await using var dataSource = new NpgsqlDataSourceBuilder(defaultBuilder.ToString())
+    .UseNodaTime()
+    .Build();
 
 await using var provider = new ServiceCollection()
     .AddDbContext<MyDbContext>(options =>
     {
-        options.UseNpgsql(defaultBuilder.ToString(), npgOptions =>
+        options.UseNpgsql(dataSource, o =>
         {
-            // Removing this makes doesn't make the program throw.
-            npgOptions.UseNodaTime();
+            o.UseNodaTime();
         });
         
     },contextLifetime: ServiceLifetime.Transient)
@@ -50,7 +53,7 @@ await using(var connection = new NpgsqlConnection(otherBuilder.ToString()))
     }
 
     Console.WriteLine($"Clearing all pools");
-    NpgsqlConnection.ClearAllPools();
+    dataSource.Clear();
 
     int rows = 0;
     await using (var reader = await command.ExecuteReaderAsync())
